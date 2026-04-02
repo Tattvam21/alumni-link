@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Allow authenticated users to read and write a file in the 'cvs' folder
+    // ONLY if the filename exactly matches their own user ID followed by '.pdf'.
+    match /cvs/{userId}.pdf {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

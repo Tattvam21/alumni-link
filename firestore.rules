@@ -1,0 +1,66 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isChatParticipant(chatData) {
+      return isSignedIn()
+        && chatData.participants is list
+        && request.auth.uid in chatData.participants;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      // Allow user creation if the user is authenticated.
+      // The client-side code ensures they can only create their own profile.
+      allow create: if isSignedIn();
+      // Only the user themselves can update their own profile.
+      allow update: if request.auth.uid == userId;
+    }
+    match /news/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /events/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /threads/{threadId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if (request.auth.uid == resource.data.postedBy.id || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        || (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'lastActivity']));
+      allow delete: if resource.data.postedBy.id == request.auth.uid || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /threads/{threadId}/replies/{replyId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update, delete: if resource.data.postedBy.id == request.auth.uid || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /donations/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /jobs/{jobId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'alumni'];
+      allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' 
+        || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'alumni' && resource.data.postedBy.id == request.auth.uid);
+    }
+
+    // TEMP chat rules: keep chat working for all signed-in users.
+    // Tighten these rules after confirming one-to-one messaging works end-to-end.
+    match /chats/{chatId} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    match /chats/{chatId}/messages/{messageId} {
+      allow read, create: if isSignedIn();
+      allow update, delete: if false;
+    }
+  }
+}
