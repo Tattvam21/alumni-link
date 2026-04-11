@@ -55,12 +55,12 @@ service cloud.firestore {
     // Tighten these rules after confirming one-to-one messaging works end-to-end.
     match /chats/{chatId} {
       allow read, create, update: if isSignedIn();
-      allow delete: if false;
+      allow delete: if isSignedIn();
     }
 
     match /chats/{chatId}/messages/{messageId} {
       allow read, create: if isSignedIn();
-      allow update, delete: if false;
+      allow update, delete: if isSignedIn();
     }
   }
 }

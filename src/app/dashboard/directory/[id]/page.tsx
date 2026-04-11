@@ -146,8 +146,8 @@ export default function UserProfilePage() {
       >
         <div className="h-32 bg-gradient-to-r from-primary to-accent" />
 
-        <div className="p-8 -mt-16 relative z-10">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+        <div className="relative z-10 -mt-12 p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
             <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-xl border-4 border-card bg-gradient-to-br from-primary to-accent text-3xl font-semibold text-white">
               {user.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -160,16 +160,16 @@ export default function UserProfilePage() {
                 initials
               )}
             </div>
-            <div className="flex-1">
-              <h2 className="text-3xl font-bold text-foreground">
+            <div className="min-w-0 flex-1 sm:pt-3">
+              <h2 className="text-3xl font-bold leading-tight text-foreground">
                 {user.firstName} {user.lastName}
               </h2>
-              <p className="mt-1 text-primary">
+              <p className="mt-1 truncate text-primary">
                 {user.role === 'alumni'
                   ? `${user.position || 'Alumni'} at ${user.company || 'AlumniLink Network'}`
                   : `${user.major || user.department || 'Student'} (${user.department})`}
               </p>
-              <p className="text-sm text-muted-foreground mt-1">{user.email}</p>
+              <p className="mt-1 truncate text-sm text-muted-foreground">{user.email}</p>
             </div>
           </div>
 

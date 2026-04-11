@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -16,12 +17,13 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
   where,
   type Firestore,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { formatDistanceToNow } from 'date-fns';
-import { Loader2, MessageSquare, Search, Send } from 'lucide-react';
+import { Loader2, MessageSquare, Search, Send, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { auth, db } from '@/lib/firebase';
 import type { Chat, ChatMessage, User as UserProfile } from '@/lib/types';
@@ -207,6 +209,7 @@ function ChatContent() {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [isDeletingChat, setIsDeletingChat] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -661,6 +664,55 @@ function ChatContent() {
     }
   };
 
+  const handleDeleteChat = async () => {
+    const firestore = db;
+    if (!firestore || !chatId || !currentUser || isDeletingChat) return;
+
+    const isConfirmed = window.confirm(
+      'Delete this chat permanently? This will remove all messages for this conversation.'
+    );
+    if (!isConfirmed) return;
+
+    setIsDeletingChat(true);
+    try {
+      const messageCollectionRef = collection(firestore, 'chats', chatId, 'messages');
+      const messageSnapshot = await getDocs(messageCollectionRef);
+
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < messageSnapshot.docs.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(firestore);
+        const chunk = messageSnapshot.docs.slice(i, i + CHUNK_SIZE);
+        chunk.forEach((messageDoc) => {
+          batch.delete(messageDoc.ref);
+        });
+        await batch.commit();
+      }
+
+      await deleteDoc(doc(firestore, 'chats', chatId));
+
+      toast({
+        title: 'Chat Deleted',
+        description: 'This conversation was deleted successfully.',
+      });
+
+      router.replace('/dashboard/chat');
+      setCurrentChat(null);
+      setMessages([]);
+      setNewMessage('');
+    } catch (error) {
+      const { code, message } = getErrorDetails(error);
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: code
+          ? `Could not delete chat (${code}). ${message || ''}`.trim()
+          : 'Could not delete this chat.',
+      });
+    } finally {
+      setIsDeletingChat(false);
+    }
+  };
+
   if (!currentUser) {
     return (
       <div className="flex h-[calc(100vh-10rem)] items-center justify-center">
@@ -782,22 +834,39 @@ function ChatContent() {
             {chatId ? (
               <>
                 <CardHeader className="shrink-0 border-b pb-4">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={activeParticipant?.avatar || DEFAULT_AVATAR} />
-                      <AvatarFallback>
-                        {activeParticipant?.firstName?.[0]}
-                        {activeParticipant?.lastName?.[0]}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <CardTitle className="text-base">
-                        {activeParticipant
-                          ? `${activeParticipant.firstName} ${activeParticipant.lastName}`
-                          : 'Direct Chat'}
-                      </CardTitle>
-                      <CardDescription>One-on-one conversation</CardDescription>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10">
+                        <AvatarImage src={activeParticipant?.avatar || DEFAULT_AVATAR} />
+                        <AvatarFallback>
+                          {activeParticipant?.firstName?.[0]}
+                          {activeParticipant?.lastName?.[0]}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <CardTitle className="text-base">
+                          {activeParticipant
+                            ? `${activeParticipant.firstName} ${activeParticipant.lastName}`
+                            : 'Direct Chat'}
+                        </CardTitle>
+                        <CardDescription>One-on-one conversation</CardDescription>
+                      </div>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleDeleteChat}
+                      disabled={isDeletingChat}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      {isDeletingChat ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                      <span className="hidden sm:inline">{isDeletingChat ? 'Deleting...' : 'Delete Chat'}</span>
+                    </Button>
                   </div>
                 </CardHeader>
 
